@@ -8,7 +8,23 @@
 (function () {
   var SUPABASE_URL = 'https://vdojqllesxnvwqwjeajh.supabase.co';
   var PUBLISHABLE_KEY = 'sb_publishable_xU0VDdCjzCR_iTdijn_KmA_HzmEQzaH';
+  // The same rules as Supabase > Authentication > Email > Password requirements, and the app's
+  // src/lib/password-rules.ts. Change all three together.
   var MIN_LENGTH = 8;
+  var RULES = {
+    length: function (p) { return p.length >= MIN_LENGTH; },
+    upper: function (p) { return /[A-Z]/.test(p); },
+    lower: function (p) { return /[a-z]/.test(p); },
+    number: function (p) { return /[0-9]/.test(p); },
+  };
+  var MISSING = {
+    length: 'at least ' + MIN_LENGTH + ' characters',
+    upper: 'an uppercase letter',
+    lower: 'a lowercase letter',
+    number: 'a number',
+  };
+  var WEAK = "That password isn't strong enough. It needs at least " + MIN_LENGTH +
+    ' characters, with an uppercase letter, a lowercase letter and a number.';
 
   var hash = new URLSearchParams(window.location.hash.replace(/^#/, ''));
   var query = new URLSearchParams(window.location.search);
@@ -39,6 +55,35 @@
     errorBox.classList.remove('hidden');
   }
 
+  // Tick each rule as the password is typed.
+  var passwordBox = document.getElementById('password');
+  function missingRules(password) {
+    return Object.keys(RULES).filter(function (key) { return !RULES[key](password); });
+  }
+  function updateRules() {
+    var password = passwordBox.value;
+    document.querySelectorAll('#rules li').forEach(function (item) {
+      var met = RULES[item.getAttribute('data-rule')](password);
+      item.classList.toggle('met', met);
+      item.setAttribute('aria-label', item.textContent + (met ? ': done' : ': not yet'));
+    });
+  }
+  passwordBox.addEventListener('input', updateRules);
+  updateRules();
+
+  // Eye buttons: show or hide what's typed.
+  document.querySelectorAll('.eye').forEach(function (button) {
+    button.addEventListener('click', function () {
+      var box = document.getElementById(button.getAttribute('data-for'));
+      var showing = box.type === 'text';
+      box.type = showing ? 'password' : 'text';
+      button.setAttribute('aria-pressed', String(!showing));
+      button.setAttribute('aria-label', showing ? 'Show password' : 'Hide password');
+      button.querySelector('.open').classList.toggle('hidden', !showing);
+      button.querySelector('.shut').classList.toggle('hidden', showing);
+    });
+  });
+
   function headers() {
     return {
       apikey: PUBLISHABLE_KEY,
@@ -52,8 +97,12 @@
     errorBox.classList.add('hidden');
     var password = document.getElementById('password').value;
     var confirm = document.getElementById('confirm').value;
-    if (password.length < MIN_LENGTH) {
-      showError('Choose a password of at least ' + MIN_LENGTH + ' characters.');
+    var missing = missingRules(password).map(function (key) { return MISSING[key]; });
+    if (missing.length > 0) {
+      var list = missing.length === 1
+        ? missing[0]
+        : missing.slice(0, -1).join(', ') + ' and ' + missing[missing.length - 1];
+      showError('Your password still needs ' + list + '.');
       return;
     }
     if (password !== confirm) {
@@ -91,6 +140,11 @@
         }
         if (problem.error_code === 'same_password') {
           showError('That is your current password. Please choose a different one.');
+        } else if (problem.error_code === 'weak_password') {
+          var reasons = (problem.weak_password && problem.weak_password.reasons) || [];
+          showError(reasons.indexOf('pwned') !== -1
+            ? "That password has turned up in a data leak on another website, so it isn't safe. Please choose a different one."
+            : WEAK);
         } else {
           showError(problem.msg || problem.message || 'Could not save your new password. Please try again.');
         }

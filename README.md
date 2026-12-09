@@ -12,6 +12,8 @@ https://github.com/NotRenzii/cablife-web (it holds only this folder: no app code
   keeps it in memory only. `reset.js` contains the Supabase project address and the **publishable**
   key: the same public values that are inside the app, safe to share. Never put the secret key here.
   A Content-Security-Policy only lets the page run its own script and talk to CabLife's Supabase.
+  It shows the same password rules as the app (8+ characters, uppercase, lowercase, number) as a
+  checklist that ticks as you type, with show/hide eye buttons.
 - `index.html`: a plain CabLife page, so the site's home address isn't a 404.
 
 Live addresses:
